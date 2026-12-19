@@ -1,0 +1,3 @@
+aiohttp>=3.9.0
+# Windows 上连接 MSFS 2024 时取消下面这行注释安装：
+# SimConnect>=0.4.24

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>SkyNav EFB — MSFS 2024</title>
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css?v=4" />
+</head>
+<body>
+  <div id="app">
+    <!-- Fullscreen Map -->
+    <div id="map"></div>
+
+    <!-- Top Navigraph-style Route Strip -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-drawer" class="icon-btn" title="菜单 / 航路">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <span class="badge-live" id="sim-dot" title="连接状态"></span>
+      </div>
+
+      <!-- Horizontal Scrollable Route Waypoint Pills (Navigraph Style) -->
+      <div class="route-strip" id="route-strip"></div>
+
+      <!-- Live Telemetry Strip -->
+      <div class="telemetry-strip" id="telemetry-strip">
+        <div class="telem-item">
+          <span class="telem-label">ALT</span>
+          <span class="telem-val" id="val-alt">0</span>
+        </div>
+        <div class="telem-item">
+          <span class="telem-label">GS</span>
+          <span class="telem-val" id="val-gs">0</span>
+        </div>
+        <div class="telem-item">
+          <span class="telem-label">HDG</span>
+          <span class="telem-val" id="val-hdg">000°</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-demo" class="pill-btn" title="开启/关闭模拟飞行演示">演示飞行</button>
+      </div>
+    </header>
+
+    <!-- Navigraph-style Floating Vertical Map Toolbar (Left Edge) -->
+    <div class="map-toolbar" id="map-toolbar">
+      <button id="btn-sat" class="tool-btn active" title="卫星地形 / 深色底图">SAT</button>
+      <button id="btn-ofm" class="tool-btn active" title="OpenFlightmaps 欧洲航空图 (空域/导航台)">OFM</button>
+      <button id="btn-radar" class="tool-btn" title="实时气象雷达">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+        </svg>
+      </button>
+      <button id="btn-follow" class="tool-btn active" title="跟随飞机">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <button id="btn-trackup" class="tool-btn" title="正北朝上 / 航向朝上">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="12 2 19 21 12 17 5 21 12 2"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Left Collapsible EFB Drawer (Optimized for OPPO Pad Mini) -->
+    <aside class="drawer" id="drawer">
+      <div class="drawer-tabs">
+        <button class="tab-btn active" data-tab="flights">航线</button>
+        <button class="tab-btn" data-tab="airport">机场/天气</button>
+        <button class="tab-btn" data-tab="settings">图层</button>
+        <button class="tab-close" id="btn-close-drawer" title="收起面板">✕</button>
+      </div>
+
+      <!-- Tab: Flights / SimBrief -->
+      <div class="tab-panel active" id="tab-flights">
+        <div class="card">
+          <div class="card-title">SimBrief 飞行计划导入</div>
+          <div class="input-row">
+            <input type="text" id="simbrief-user" placeholder="输入 SimBrief 用户名" autocomplete="off" />
+            <button id="btn-load-simbrief" class="primary-btn">导入</button>
+          </div>
+          <div class="btn-row">
+            <button id="btn-demo-route" class="secondary-btn">重置演示航线 (ZSPD → ZBAA)</button>
+          </div>
+          <div id="simbrief-status" class="status-text"></div>
+        </div>
+
+        <div class="card hidden" id="ofp-card">
+          <div class="ofp-header">
+            <div>
+              <div class="ofp-callsign" id="ofp-callsign">CCA1502</div>
+              <div class="ofp-airports" id="ofp-airports">ZSPD → ZBAA</div>
+            </div>
+            <div class="ofp-aircraft" id="ofp-aircraft">A320N</div>
+          </div>
+          <div class="ofp-metrics">
+            <div><span>巡航高度</span><strong id="ofp-fl">FL341</strong></div>
+            <div><span>航程</span><strong id="ofp-dist">612 NM</strong></div>
+            <div><span>预计耗时</span><strong id="ofp-ete">01:45</strong></div>
+          </div>
+          <div class="ofp-route-box" id="ofp-route-text"></div>
+        </div>
+
+        <div class="card hidden" id="waypoints-card">
+          <div class="card-title">计划航路点 (点击定位)</div>
+          <div class="waypoint-list" id="waypoint-list"></div>
+        </div>
+      </div>
+
+      <!-- Tab: Airport / METAR / Local Charts -->
+      <div class="tab-panel" id="tab-airport">
+        <div class="card">
+          <div class="card-title">机场气象 (METAR) 与本地航图</div>
+          <div class="input-row">
+            <input type="text" id="icao-input" placeholder="输入 ICAO (如 ZSPD, ZBAA)" maxlength="4" style="text-transform:uppercase" />
+            <button id="btn-search-icao" class="primary-btn">查询</button>
+          </div>
+          <div class="quick-icaos">
+            <button class="chip" data-icao="ZSPD">ZSPD 浦东</button>
+            <button class="chip" data-icao="ZBAA">ZBAA 首都</button>
+            <button class="chip" data-icao="VHHH">VHHH 香港</button>
+            <button class="chip" data-icao="EGHH">EGHH 英国</button>
+            <button class="chip" data-icao="LFOB">LFOB 法国</button>
+            <button class="chip" data-icao="EDDF">EDDF 法兰克福</button>
+          </div>
+        </div>
+
+        <div class="card hidden" id="airport-info-card">
+          <div class="card-title" id="airport-info-title">跑道与通信频率</div>
+          <div id="airport-runways" class="info-chips"></div>
+          <div id="airport-freqs" class="freq-list"></div>
+        </div>
+
+        <div class="card hidden" id="metar-card">
+          <div class="card-title" id="metar-title">METAR</div>
+          <pre class="metar-raw" id="metar-raw"></pre>
+        </div>
+
+        <div class="card hidden" id="charts-card">
+          <div class="card-title-row">
+            <span class="card-title" id="charts-card-title" style="margin-bottom:0">机场程序与航图</span>
+            <label class="upload-btn" title="上传本地 PDF 或图片航图到当前分类">
+              + 上传航图
+              <input type="file" id="chart-upload-input" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple hidden />
+            </label>
+          </div>
+          <div class="proc-tabs" id="proc-tabs">
+            <button class="proc-tab active" data-cat="sid">SID 离场</button>
+            <button class="proc-tab" data-cat="star">STAR 进场</button>
+            <button class="proc-tab" data-cat="app">APP 进近</button>
+            <button class="proc-tab" data-cat="taxi">TAXI 地面</button>
+          </div>
+          <div id="upload-status" class="status-text" style="margin-bottom:8px"></div>
+          <div id="charts-list" class="charts-list"></div>
+        </div>
+      </div>
+
+      <!-- Tab: Map Layers & Settings -->
+      <div class="tab-panel" id="tab-settings">
+        <div class="card">
+          <div class="card-title">地图显示设置</div>
+          <label class="toggle-row">
+            <span>卫星地形底图 (SAT)</span>
+            <input type="checkbox" id="toggle-sat" checked />
+          </label>
+          <label class="toggle-row">
+            <span>OpenFlightmaps 欧洲航空图 (空域/导航台)</span>
+            <input type="checkbox" id="toggle-ofm" checked />
+          </label>
+          <label class="toggle-row">
+            <span>中英双语城市名（上中下英）</span>
+            <input type="checkbox" id="toggle-bilingual" checked />
+          </label>
+          <label class="toggle-row">
+            <span>显示航路点铭牌</span>
+            <input type="checkbox" id="toggle-wpt-labels" checked />
+          </label>
+          <label class="toggle-row">
+            <span>实时气象降水雷达 (Radar)</span>
+            <input type="checkbox" id="toggle-radar" />
+          </label>
+        </div>
+        <div class="card">
+          <div class="card-title">MSFS 2024 连接状态</div>
+          <div class="info-text" id="msfs-status-text">等待本地 SimConnect 桥接连接...</div>
+          <div class="hint-box">
+            在运行 MSFS 2024 的 Windows 电脑上运行 <code>simconnect_bridge.py</code>，飞机位置会自动同步到 OPPO Pad Mini。
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Chart Preview Modal -->
+    <div class="modal hidden" id="chart-modal">
+      <div class="modal-header">
+        <span id="chart-modal-title">航图预览</span>
+        <button id="btn-close-chart" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body" id="chart-modal-body"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="/app.js?v=7"></script>
+</body>
+</html>

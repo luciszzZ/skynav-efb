@@ -1,0 +1,10 @@
+{
+  "name": "SkyNav EFB",
+  "short_name": "SkyNav EFB",
+  "description": "Personal Navigraph-style EFB for MSFS 2024 with Bilingual Chinese/English Map",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "orientation": "any"
+}
